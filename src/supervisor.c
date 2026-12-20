@@ -4,9 +4,8 @@
 #include "process.h"
 #include "parser.h"
 
-#include <errno.h>
-#include <stdio.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 bool should_stop(void)
@@ -185,8 +184,6 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
 
 int sup_init(char* argv[], process *p)
 {
-    printf("%d \n", getpid());
-
     install_sigterm();
 
     const char *filename = argv[1];

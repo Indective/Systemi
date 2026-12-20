@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.9)
+cmake_minimum_required(VERSION 4.0...4.5)
 
 project(systemi VERSION 0.1.0 LANGUAGES C)
 
@@ -11,7 +11,7 @@ include(FetchContent)
 FetchContent_Declare(
     cJSON
     GIT_REPOSITORY https://github.com/DaveGamble/cJSON.git
-    GIT_TAG v1.7.18
+    GIT_TAG a29814f285cc531c00223743ad3c55cd38c0dc56
 )
 
 FetchContent_MakeAvailable(cJSON)

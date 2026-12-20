@@ -12,9 +12,7 @@
 // 1. Implement restart policies properly
 // 2. rename policies enum   done 
 // 3. Add restart limits and backoff
-// 5. Add configuration
-
-
+// 5. Add configuration    pretty much done
 
 // handle supervisor exit cleanup 
 

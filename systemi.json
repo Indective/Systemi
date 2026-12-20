@@ -2,9 +2,9 @@
   "processes": [
     {
       "name": "worker",
-      "argv": ["./tests/sleep"],
-      "restart": "always",
-      "max_restarts": 3
+      "argv": ["./tests/normal_exit"],
+      "restart": "never",
+      "max_restarts": 1
     }
   ]
 }

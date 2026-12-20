@@ -22,7 +22,14 @@ void process_start(process* p)
     {
         restore_signal_handling();
         
-        execvp(p->argv[0], &p->argv[0]);
+        int count = 0;
+        while(p->argv[count] != NULL)
+        {
+            printf("argv[%d] : %s\n", count, p->argv[count]);
+            count++;
+        }
+
+        execvp(p->argv[0], p->argv);
 
         perror("execvp");
         _exit(1);

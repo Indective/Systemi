@@ -142,19 +142,19 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
             {
                 if(strcmp(restart_policy->valuestring, "always") == 0)
                 {
-                    p[*count].max_restart = RES_ALWAYS;
+                    p[*count].restart.policy = RES_ALWAYS;
                 }
                 else if(strcmp(restart_policy->valuestring,"never") == 0)
                 {
-                    p[*count].max_restart = RES_NEVER;
+                    p[*count].restart.policy = RES_NEVER;
                 }
                 else if(strcmp(restart_policy->valuestring,"on failure") == 0)
                 {
-                    p[*count].max_restart = RES_ON_FAILURE;
+                    p[*count].restart.policy = RES_ON_FAILURE;
                 }
                 else if(strcmp(restart_policy->valuestring,"on success") == 0)
                 {
-                    p[*count].max_restart = RES_ON_SUCCESS;
+                    p[*count].restart.policy = RES_ON_SUCCESS;
                 }
                 else
                 {

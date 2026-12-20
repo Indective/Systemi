@@ -26,9 +26,6 @@ typedef struct
 {
     restart_policy policy;
     int count;
-    bool pending;
-    time_t time;
-
 } restart_handle;
 
 typedef struct

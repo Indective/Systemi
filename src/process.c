@@ -90,17 +90,31 @@ process* find_process(process *Processes, pid_t pid, int p_size)
 
 void handle_restart(process *p)
 {
-    printf("exit code : %d\n", p->status.exit_code);
-
     if(p->restart.policy == RES_ALWAYS)
     {
-        process_start(p);
+        if(p->restart.count < p->max_restart)
+        {    
+            p->restart.count++;
+            process_start(p);
+        }
+        else 
+        {
+            printf("%d exceeded restart limit\n", p->pid);
+        }
     }
     else if(p->restart.policy == RES_ON_SUCCESS)
     {
         if(p->status.exit_code == 0)
         {
-            process_start(p);
+            if(p->restart.count < p->max_restart)
+            {    
+                p->restart.count++;
+                process_start(p);
+            }
+            else 
+            {
+                printf("%d exceeded restart limit\n", p->pid);
+            }
         }
     }
     else if(p->restart.policy == RES_ON_FAILURE)
@@ -137,11 +151,13 @@ void process_wait(process* Processes, int p_size)
     {
         pid = waitpid(-1, &status, 0);
 
-        if(pid > 0) // child 
+        if(pid > 0)
         {
             printf("got child\n");
 
             process* p = find_process(Processes ,pid, p_size);
+
+            printf("exit code : %d\n", p->status.exit_code);
 
             supervisor_handle_status(status, p);
 

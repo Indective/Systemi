@@ -2,8 +2,14 @@
   "processes": [
     {
       "name": "worker",
-      "argv": ["./tests/normal_exit"],
+      "argv": ["echo", "Hello, World!"],
       "restart": "never",
+      "max_restarts": 1
+    },
+    {
+      "name": "worker2",
+      "argv": ["./tests/sleep"],
+      "restart": "always",
       "max_restarts": 1
     }
   ]

@@ -1,0 +1,11 @@
+{
+  "processes": [
+    {
+      "name": "worker",
+      "argv": ["./tests/exec/sleep"],
+      "restart": "on failure",
+      "max_restarts": 2,
+      "cooldown period": 5
+    }
+  ]
+}

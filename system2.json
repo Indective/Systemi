@@ -1,0 +1,18 @@
+{
+  "processes": [
+    {
+      "name": "worker",
+      "argv": ["echo", "Hello, World1!"],
+      "restart": "always",
+      "max_restarts": 2,
+      "cooldown period": 5
+    },
+    {
+      "name": "worker",
+      "argv": ["echo", "Hello, World2!"],
+      "restart": "always",
+      "max_restarts": 3,
+      "cooldown period": 2
+    }
+  ]
+}

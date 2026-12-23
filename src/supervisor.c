@@ -65,7 +65,7 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
             cJSON *max_restart = cJSON_GetObjectItemCaseSensitive(json_process, "max_restarts");
             if (cJSON_IsNumber(max_restart) && max_restart->valueint >= 0) 
             {
-                p[*count].max_restart = max_restart->valueint;
+                p[*count].restart.max_restart = max_restart->valueint;
             }
             else
             {  
@@ -168,6 +168,17 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
                 return false;
             }
 
+            // add process cooldown period
+            cJSON *cooldown_period = cJSON_GetObjectItemCaseSensitive(json_process, "cooldown period");
+            if(cJSON_IsNumber(cooldown_period) && (cooldown_period->valuedouble >= 0))
+            {
+                p[*count].cooldown_time = cooldown_period->valuedouble;
+            }
+            else
+            {
+                printf("Error : cooldown_period must be a positive double, check json conifg\n");
+                return false;
+            }
 
             (*count)++;
         }
@@ -185,6 +196,10 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
 int sup_init(char* argv[], process *p)
 {
     install_sigterm();
+
+    pid_t pid = getpid();
+
+    printf("supervisor pid is : %d", pid);
 
     const char *filename = argv[1];
 
@@ -230,5 +245,4 @@ void exit_cleanup(process *p, int p_size)
 
     }
 
-    
 }

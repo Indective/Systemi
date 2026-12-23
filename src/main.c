@@ -9,12 +9,11 @@
 #include <unistd.h>
 #include <sys/wait.h>
 
-// 1. Implement restart policies properly
-// 2. rename policies enum   done 
-// 3. Add restart limits and backoff
-// 5. Add configuration    pretty much done
-
+// to do : 
+// Add restart limits and backoff
 // handle supervisor exit cleanup 
+// add cooldown period for restart
+// add logging
 
 
 int main(int argc, char* argv[])
@@ -23,14 +22,20 @@ int main(int argc, char* argv[])
 
     int p_size = sup_init(argv, Processes);
 
-    printf("argc  : %d\n", argc); // satisfy compiler error
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, SIGCHLD);
+
+    sigprocmask(SIG_BLOCK, &set, NULL);
 
     for(int i = 0; i < p_size; i++)
     {
-        process_start(&Processes[i]);
+        process_start(&Processes[i], set);
     }
 
-    process_wait(Processes, p_size);
+    process_wait(Processes, p_size, set);
+
+    sigprocmask(SIG_UNBLOCK, &set, NULL);
 
     exit_cleanup(Processes, p_size);
 

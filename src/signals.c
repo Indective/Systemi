@@ -6,7 +6,6 @@ volatile sig_atomic_t shutdown_req = 0;
 
 void sigterm_handler(int sig)
 {
-
     const char msg[] = "SIGTERM received\n";
     write(STDERR_FILENO, msg, sizeof(msg) - 1);
 
@@ -25,7 +24,7 @@ void install_sigterm(void)
     sigaction(SIGTERM, &sa, NULL);
 }
 
-void restore_signal_handling(void)
+void restore_signal_handling(sigset_t set)
 {
     struct sigaction sa;
 
@@ -37,4 +36,12 @@ void restore_signal_handling(void)
 
     // restore signals that the parent changed
     sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGCHLD, &sa, NULL);
+
+    if(sigprocmask(SIG_UNBLOCK, &set, NULL) == -1)
+    {
+        perror("sigprocmask");
+        _exit(1);
+    }
+
 }

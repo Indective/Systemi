@@ -3,12 +3,17 @@
 #include "process.h"
 #include "signals.h"
 #include "supervisor.h"
+#include "types.h"
 
 #include <signal.h>
 #include <errno.h>
 #include <sys/wait.h>
+#include <signal.h>
+#include <unistd.h>
+#include <errno.h>
+#include <stdlib.h>
 
-void process_start(process* p)
+void process_start(process* p, sigset_t set)
 {
     fflush(stdout);
 
@@ -20,15 +25,8 @@ void process_start(process* p)
     }
     else if(pid == 0) // child code
     {
-        restore_signal_handling();
+        restore_signal_handling(set);
         
-        int count = 0;
-        while(p->argv[count] != NULL)
-        {
-            printf("argv[%d] : %s\n", count, p->argv[count]);
-            count++;
-        }
-
         execvp(p->argv[0], p->argv);
 
         perror("execvp");
@@ -38,9 +36,8 @@ void process_start(process* p)
     {
         printf("started program with pid : %d\n", pid);
         p->pid = pid;
+        p->is_running = true;
     }
-
-
 }
 
 void supervisor_handle_status(int status, process *p)
@@ -88,14 +85,16 @@ process* find_process(process *Processes, pid_t pid, int p_size)
     return NULL;
 }
 
-void handle_restart(process *p)
+void handle_restart(process *p, sigset_t set)
 {
     if(p->restart.policy == RES_ALWAYS)
     {
-        if(p->restart.count < p->max_restart)
+        if(p->restart.restart_count < p->restart.max_restart)
         {    
-            p->restart.count++;
-            process_start(p);
+            p->restart.restart_count++;
+            p->restart.restart_pending = false;
+
+            process_start(p,set);
         }
         else 
         {
@@ -106,10 +105,12 @@ void handle_restart(process *p)
     {
         if(p->status.exit_code == 0)
         {
-            if(p->restart.count < p->max_restart)
+            if(p->restart.restart_count < p->restart.max_restart)
             {    
-                p->restart.count++;
-                process_start(p);
+                p->restart.restart_count++;
+                p->restart.restart_pending = false;
+
+                process_start(p,set);
             }
             else 
             {
@@ -121,10 +122,12 @@ void handle_restart(process *p)
     {
         if(p->status.exit_code != 0)
         {
-            if(p->restart.count < p->max_restart)
+            if(p->restart.restart_count < p->restart.max_restart)
             {    
-                p->restart.count++;
-                process_start(p);
+                p->restart.restart_count++;
+                p->restart.restart_pending = false;           
+                
+                process_start(p,set);
             }
             else 
             {
@@ -138,66 +141,152 @@ void kill_all_children(process *Processes, int p_size)
 {
     for(int i = 0; i < p_size; i++)
     {
-        process_stop(&Processes[i]);
+        process* p = &Processes[i];
+
+        if(p->is_running)
+        {
+            printf("killing pid : %d\n", p->pid);
+            
+            kill(p->pid, SIGTERM);
+        }
     }   
 }
 
-void process_wait(process* Processes, int p_size)
+void handle_cooldown_p(process *p, sigset_t set)
 {
-    int status;
-    pid_t pid;
-
-    while(1)
+    if(p->restart.restart_count < p->restart.max_restart)
     {
-        pid = waitpid(-1, &status, 0);
-
-        if(pid > 0)
+        if(p->cooldown_left <= 0)
         {
-            printf("got child\n");
-
-            process* p = find_process(Processes ,pid, p_size);
-
-            printf("exit code : %d\n", p->status.exit_code);
-
-            supervisor_handle_status(status, p);
-
-            handle_restart(p);
+            handle_restart(p, set);
         }
-        else if(pid == -1)
+        else
         {
-            if(errno == ECHILD) // no children left
-            {
-                printf("no children left\n");
+            p->cooldown_left -= 0.1;
+        }
+    }
+}
 
-                break;
-            }
+bool should_wait_stop(process *Processes, int p_size)
+{
+    for(int i = 0; i < p_size; i++)
+    {
+        process *p = &Processes[i];
 
-            else if (errno == EINTR)
+        if(p->is_running == true || p->restart.restart_pending == true)
+        {
+            return false;
+        }
+        
+    }
+    return true;
+}
+
+void should_process_restart(process *p)
+{
+    bool count = (p->restart.restart_count < p->restart.max_restart);
+
+    if(p->restart.policy == RES_ALWAYS && count)
+    {
+        p->cooldown_left = p->cooldown_time;
+        p->restart.restart_pending = true;
+    }
+    else if(p->restart.policy == RES_NEVER)
+    {
+        p->restart.restart_pending = false;
+    }
+    else if(p->restart.policy == RES_ON_SUCCESS)
+    {
+        if(p->status.exit_code == 0 && count)
+        {
+            p->cooldown_left = p->cooldown_time;
+            p->restart.restart_pending = true;
+        }
+    }
+    else if(p->restart.policy == RES_ON_FAILURE)
+    {
+        if(p->status.exit_code != 0 && count)
+        {
+            p->cooldown_left = p->cooldown_time;
+            p->restart.restart_pending = true;
+        }
+    }
+}
+
+void process_wait(process* Processes, int p_size, sigset_t set)
+{
+    bool should_loop_stop = false;
+
+    struct timespec *timeout;
+    timeout = malloc(sizeof(struct timespec));
+    timeout->tv_sec = 0;
+    timeout->tv_nsec = 100000000;
+
+    siginfo_t info;
+
+    while(!should_loop_stop)
+    {
+        int sig = sigtimedwait(&set, &info, timeout);
+
+        if(sig == SIGCHLD)
+        {
+            int child_status;
+            pid_t pid;
+
+            while((pid = waitpid(-1, &child_status, WNOHANG)) > 0)
             {
-                printf("waitpid interrupted\n");
-                
-                // gracefully shutdown all processes
-                if(should_stop())
+                //schedule next resart based on restart policy
+
+                process* p = find_process(Processes ,pid, p_size);
+
+                if(p != NULL)
                 {
-                    kill_all_children(Processes, p_size);
-
-                    waitpid(-1, NULL, 0); // reap children so they dont become zombie processes
+                    supervisor_handle_status(child_status, p);
+                    should_process_restart(p);
+                    p->is_running = false;
                 }
-
-                break;
             }
-
-            perror("waitpid");
-
-            break;
+        }
+        else
+        {
+            if(errno == EAGAIN)
+            {
+                // check if some process have exceeded their cooldown period and restart them if necessary
+                // handle cooldown for all processes
+                
+                for(int i = 0; i < p_size; i++)
+                {
+                    process* p = &Processes[i];
+                    
+                    if(!p->is_running && p->restart.restart_pending)
+                    {
+                        handle_cooldown_p(p, set);
+                    }
+                }
+            }
+            if(errno == EINTR)
+            {
+                // waitpid interupted, check if supervisor should be stopped, if so gracefully shutdown all processes
+                
+                printf("waitpid interrupted\n");
+            }
         }
 
+        if(should_stop())
+        {
+            kill_all_children(Processes, p_size);
+
+            while(waitpid(-1, NULL, 0) > 0); // reap children so they dont become zombie processes
+            
+            for(int i = 0; i < p_size; i++)
+            {
+                Processes[i].is_running = false;
+                Processes[i].restart.restart_pending = false;
+            }
+        }
+
+        should_loop_stop = should_wait_stop(Processes, p_size);
     }   
 }
 
-void process_stop(process *p)
-{
-    printf("killing pid : %d\n", p->pid);
-    
-    kill(p->pid, SIGTERM);
-}
+

@@ -25,7 +25,10 @@ typedef enum
 typedef struct
 {
     restart_policy policy;
-    int count;
+    int restart_count;
+    int max_restart;
+    bool restart_pending;
+
 } restart_handle;
 
 typedef struct
@@ -48,9 +51,13 @@ typedef struct
 
     pid_t pid;
 
-    int max_restart;
-
     status status;
 
     restart_handle restart;
+
+    double cooldown_left;
+
+    double cooldown_time; // init from create process (.json config)
+
+    bool is_running;
 } process;

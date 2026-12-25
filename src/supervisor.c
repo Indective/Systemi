@@ -204,8 +204,8 @@ int sup_init(char* argv[], process *Processes)
 {
     install_sigterm();
 
-    const char *filename = argv[1];
-    const char *log_file = argv[2];
+    char *filename = argv[1];
+    char *log_file = argv[2];
 
     log_start(log_file); // start log
 

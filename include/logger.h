@@ -16,3 +16,4 @@ void log_close();
 
 void log_basics(int p_size, process *Processes); 
 
+char* get_time();

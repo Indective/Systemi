@@ -1,6 +1,7 @@
 #include "logger.h"
 
 #include <time.h>
+#include <unistd.h>
 
 void log_start(char *filename_)
 {
@@ -24,7 +25,7 @@ void log_start(char *filename_)
 void log_write(const log_type log_type, const char *line)
 {
     char *log_string;
-    switch (log_type) 
+    switch (log_type)
     {
         case DEBUG:    log_string = "DEBUG"; break;
         case INFO:     log_string = "INFO"; break;
@@ -33,8 +34,19 @@ void log_write(const log_type log_type, const char *line)
         default:       log_string = "UNKOWN"; break;
     }
 
-    // time
-    fprintf(file, "%s : %s", log_string, line);
+
+    time_t now = time(NULL);
+    struct tm *local = localtime(&now);
+    char time_text[9]; // "HH:MM:SS" plus the terminating '\0'
+
+    if (local != NULL && strftime(time_text, sizeof(time_text), "%H:%M:%S", local) > 0) 
+    {
+        fprintf(file, "[%s] %s : %s", time_text,log_string, line);        
+    }
+    else
+    {
+        fprintf(file, "%s : %s",log_string, line);
+    }
 }
 
 void log_close()
@@ -70,3 +82,5 @@ void log_basics(int p_size, process *Processes)
     }
 
 }
+
+

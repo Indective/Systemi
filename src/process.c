@@ -4,6 +4,7 @@
 #include "signals.h"
 #include "supervisor.h"
 #include "types.h"
+#include "logger.h"
 
 #include <signal.h>
 #include <errno.h>
@@ -12,6 +13,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 
 void process_start(process* p, sigset_t set)
 {
@@ -21,7 +23,7 @@ void process_start(process* p, sigset_t set)
 
     if(pid == -1)
     {
-        printf("fork failed \n");
+        log_write(ERROR, "fork failed\n");
     }
     else if(pid == 0) // child code
     {
@@ -29,12 +31,20 @@ void process_start(process* p, sigset_t set)
         
         execvp(p->argv[0], p->argv);
 
-        perror("execvp");
+        char line[256];
+        char *error = strerror(errno);
+        snprintf(line, sizeof(line), "execvp : %s\n", error);
+
+        log_write(ERROR, line);
+
         _exit(1);
     }
     else // parent code 
     {
-        printf("started program with pid : %d\n", pid);
+        char line[128];
+        snprintf(line, sizeof(line), "started %s with pid : %d\n", p->name, pid);
+
+        log_write(INFO, line);
         p->pid = pid;
         p->is_running = true;
     }
@@ -42,33 +52,44 @@ void process_start(process* p, sigset_t set)
 
 void supervisor_handle_status(int status, process *p)
 {
+    char line[128];
+
     if (WIFEXITED(status)) 
     {
-        printf("%d exited normally with status: %d\n", p->pid,WEXITSTATUS(status));
+        snprintf(line, sizeof(line), "%s [%d] exited normally with status: %d\n",p->name ,p->pid, WEXITSTATUS(status));
+        log_write(INFO, line);
+
         p->status.exit_code = WEXITSTATUS(status);
     } 
     else if (WIFSIGNALED(status)) 
     {
-        printf("%d terminated by signal: %d\n", p->pid,WTERMSIG(status));
+        snprintf(line, sizeof(line), "%s [%d] terminated by signal: %d\n",p->name ,p->pid,WTERMSIG(status));
+        log_write(INFO, line);
+
         p->status.term_signal = WTERMSIG(status);
         p->status.exit_code = 128 + p->status.term_signal;
 
         if (WCOREDUMP(status)) 
         {
-            printf("Core dumped.\n");
+            snprintf(line, sizeof(line), "%s [%d] dumped core.\n", p->name, p->pid);
+            log_write(INFO , line);
+            
             p->status.core_dumped = true;
         }
     } 
     else if (WIFSTOPPED(status)) 
     {
-        printf("%d was stopped by signal: %d\n", p->pid,WSTOPSIG(status));
+        snprintf(line, sizeof(line), "%s [%d] was stopped by signal: %d\n", p->name ,p->pid,WSTOPSIG(status));
+        log_write(INFO, line);
+        
         p->status.stop_signal = WSTOPSIG(status);
         p->status.exit_code = 128 + p->status.stop_signal;
 
     } 
     else if (WIFCONTINUED(status)) 
     {
-        printf("Child resumed execution.\n");
+        snprintf(line, sizeof(line), "%s [%d] resumed execution.\n",p->name, p->pid);
+        log_write(INFO , line);
     }
 }
 
@@ -87,6 +108,8 @@ process* find_process(process *Processes, pid_t pid, int p_size)
 
 void handle_restart(process *p, sigset_t set)
 {
+    char line[128];
+
     if(p->restart.policy == RES_ALWAYS)
     {
         if(p->restart.restart_count < p->restart.max_restart)
@@ -98,7 +121,9 @@ void handle_restart(process *p, sigset_t set)
         }
         else 
         {
-            printf("%d exceeded restart limit\n", p->pid);
+            snprintf(line, sizeof(line), "%d exceeded restart limit\n", p->pid);
+
+            log_write(INFO, line);
         }
     }
     else if(p->restart.policy == RES_ON_SUCCESS)
@@ -114,7 +139,8 @@ void handle_restart(process *p, sigset_t set)
             }
             else 
             {
-                printf("%d exceeded restart limit\n", p->pid);
+                snprintf(line, sizeof(line), "%d exceeded restart limit\n", p->pid);
+                log_write(INFO, line);
             }
         }
     }
@@ -131,7 +157,8 @@ void handle_restart(process *p, sigset_t set)
             }
             else 
             {
-                printf("%d exceeded restart limit\n", p->pid);
+                snprintf(line, sizeof(line), "%d exceeded restart limit\n", p->pid);
+                log_write(INFO, line);
             }
         }
     }
@@ -145,7 +172,10 @@ void kill_all_children(process *Processes, int p_size)
 
         if(p->is_running)
         {
-            printf("killing pid : %d\n", p->pid);
+            char line[128];
+
+            snprintf(line, sizeof(line), "killing pid : %d\n", p->pid);
+            log_write(INFO, line);
             
             kill(p->pid, SIGTERM);
         }
@@ -265,15 +295,15 @@ void process_wait(process* Processes, int p_size, sigset_t set)
                 }
             }
             if(errno == EINTR)
-            {
-                // waitpid interupted, check if supervisor should be stopped, if so gracefully shutdown all processes
-                
-                printf("waitpid interrupted\n");
+            {   
+                log_write(INFO, "Waitpid interrupted\n");
             }
         }
 
         if(should_stop())
         {
+            log_write(INFO, "Supervisor is interrupted by SIGTERM, shutting down\n");
+
             kill_all_children(Processes, p_size);
 
             while(waitpid(-1, NULL, 0) > 0); // reap children so they dont become zombie processes

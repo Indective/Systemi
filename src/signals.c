@@ -1,6 +1,8 @@
 #include "signals.h"
+#include "logger.h"
 
 #include <signal.h>
+#include <errno.h>
 
 volatile sig_atomic_t shutdown_req = 0;
 
@@ -40,7 +42,12 @@ void restore_signal_handling(sigset_t set)
 
     if(sigprocmask(SIG_UNBLOCK, &set, NULL) == -1)
     {
-        perror("sigprocmask");
+        char line[256];
+        char *error = strerror(errno);
+        snprintf(line, sizeof(line), "sigprocmask : %s\n", error);
+        
+        log_write(ERROR, line);
+
         _exit(1);
     }
 

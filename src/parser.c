@@ -1,4 +1,8 @@
 #include "parser.h"
+#include "logger.h"
+
+#include <errno.h>
+#include <string.h>
 
 char* read_file_to_string(const char *filename)
 {
@@ -6,7 +10,11 @@ char* read_file_to_string(const char *filename)
 
     if (!file) 
     {
-        printf("Error: Could not open file %s\n", filename);
+        char line[256];
+        snprintf(line, sizeof(line), "Error: Could not open file %s\n", filename);
+        
+        log_write(ERROR, line);
+
         return NULL;
     }
 
@@ -19,8 +27,8 @@ char* read_file_to_string(const char *filename)
 
     if (!buffer) 
     {
-        printf("Error: Memory allocation failed\n");
-        
+        log_write(ERROR, "Error: Memory allocation failed\n");
+
         fclose(file);
         free(buffer);
         return NULL;
@@ -38,8 +46,12 @@ char* read_file_to_string(const char *filename)
     }
     else if (ferror(file)) 
     {
-        perror("An error occurred while reading the file");
-        
+        char line[256];
+        char *error = strerror(errno);
+        snprintf(line, sizeof(line), "An error occurred while reading the file : %s\n", error);
+
+        log_write(ERROR, line);
+
         fclose(file);
         free(buffer);
         return NULL;
@@ -55,13 +67,12 @@ cJSON *Parse_json(const char *filename)
 
     if (!string_data) 
     {
-        printf("Error : JSON file empty\n");
-        
+        log_write(ERROR, "JSON file empty\n");
+
         free(string_data);
         return NULL;
     }
 
-    // 2. Parse the string into a cJSON object structure
     cJSON *json_data = cJSON_Parse(string_data);
 
     if (!json_data) 
@@ -69,7 +80,10 @@ cJSON *Parse_json(const char *filename)
         const char *error_ptr = cJSON_GetErrorPtr();
         if (error_ptr != NULL) 
         {
-            printf("Error before: %s\n", error_ptr);
+            char line[256];
+            snprintf(line, sizeof(line), "Error before: %s\n", error_ptr);
+
+            log_write(ERROR, line);
         }
 
         free(string_data);
@@ -78,5 +92,4 @@ cJSON *Parse_json(const char *filename)
 
     return json_data;
 }
-
 

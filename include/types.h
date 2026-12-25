@@ -60,4 +60,16 @@ typedef struct
     double cooldown_time; // init from create process (.json config)
 
     bool is_running;
+
+    int argv_count;
 } process;
+
+typedef enum
+{
+    DEBUG,
+    WARNING,
+    INFO,
+    ERROR,
+    UNKNOWN
+} log_type;
+

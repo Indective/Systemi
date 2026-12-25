@@ -3,6 +3,7 @@
 #include "supervisor.h"
 #include "process.h"
 #include "parser.h"
+#include "logger.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -30,7 +31,7 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
 
         if (total < 0 || total > MAX_PROCESSES) 
         {
-            printf("Error: number of processes exceeds limit\n");
+            log_write(ERROR, "number of processes exceeds limit\n");
             return false;
         }
 
@@ -48,7 +49,7 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
 
                 if(p[*count].name == NULL)
                 {
-                    printf("Error : strdup failed");
+                    log_write(ERROR, "strdup failed\n");
 
                     free(p[*count].argv);
                     p[*count].name = NULL;
@@ -57,7 +58,8 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
             }
             else
             {
-                printf("Error : Process name must be of type stirng, check json config\n");
+                log_write(ERROR, "Process name must be of type stirng, check json config\n");
+                
                 return false;
             }
 
@@ -69,7 +71,8 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
             }
             else
             {  
-                printf("Error : max_restarts must be a positive integer, check json conifg\n");
+                log_write(ERROR, "max_restarts must be a positive integer, check json conifg\n");
+
                 return false;
             }
 
@@ -86,7 +89,7 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
                 // check if calloc succeeded 
                 if (p[*count].argv == NULL) 
                 {
-                    printf("Error: calloc allocation failed\n");
+                    log_write(ERROR, "calloc allocation failed\n");
                     return false;
                 }
 
@@ -96,7 +99,7 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
                 {
                     if(!cJSON_IsString(arg) || arg->valuestring == NULL) 
                     {
-                        printf("Error : All arguments in argv must be of type string, check json config\n");
+                        log_write(ERROR, "All arguments in argv must be of type string, check json config\n");
 
                         for(int k = 0; k < j; k++)
                         {
@@ -111,7 +114,7 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
 
                     if(p[*count].argv[j] == NULL)
                     {
-                        printf("Error : strdup failed");
+                        log_write(ERROR, "strdup failed\n");
 
                         // clean up argv
                         for(int k = 0; k < j; k++)
@@ -127,12 +130,13 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
 
                     j++;
                 }
-
+                
+                p[*count].argv_count = j;
 
             }
             else
             {
-                printf("Error : A process must have and argv, check json config");
+                log_write(ERROR, "A process must have and argv, check json config\n");
                 return false;
             }
 
@@ -158,13 +162,14 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
                 }
                 else
                 {
-                    printf("Error : restart policy type unidentifed , policy types are (case sensitve) : \nalways\nnever\non failure\non success\n");
+                    log_write(ERROR, "restart policy type unidentifed , policy types are (case sensitve) : \nalways\nnever\non failure\non success\\n");
                     return false;
                 } 
             }
             else
             {
-                printf("Error : restart policy must be of type string, and not empty\n");
+                log_write(ERROR, "restart policy must be of type string, and not empty\n");
+    
                 return false;
             }
 
@@ -176,7 +181,8 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
             }
             else
             {
-                printf("Error : cooldown_period must be a positive double, check json conifg\n");
+                log_write(ERROR, "cooldown_period must be a positive double, check json conifg\n");
+            
                 return false;
             }
 
@@ -186,38 +192,44 @@ bool create_processes(const cJSON *json_data, process *p, size_t *count)
     }
     else
     {
-        printf("Error : Invalid json syntax\n");
+        log_write(ERROR, "Invalid json syntax\n");
+
         return false;
     }
 
     return true;
 }
 
-int sup_init(char* argv[], process *p)
+int sup_init(char* argv[], process *Processes)
 {
     install_sigterm();
 
-    pid_t pid = getpid();
-
-    printf("supervisor pid is : %d", pid);
-
     const char *filename = argv[1];
+    const char *log_file = argv[2];
+
+    log_start(log_file); // start log
+
+    pid_t pid = getpid();
+    
+    char line[64];
+    snprintf(line, sizeof(line), "Supervisor pid is : %ld\n",(long)pid );
+    log_write(INFO, line);
 
     cJSON *json_data = Parse_json(filename);
 
     if(json_data == NULL)
     {
-        printf("Error : json parsing failed\n");
+        log_write(ERROR, "json parsing failed\n");
         return -1;
     }
 
     size_t p_size = 0;
 
-    if(!create_processes(json_data, p, &p_size))
+    if(!create_processes(json_data, Processes, &p_size))
     {
-        printf("Error : process creation failed");
+        log_write(ERROR, "process creation failed");
         cJSON_Delete(json_data);
-        exit_cleanup(p, p_size);
+        exit_cleanup(Processes, p_size);
         return -1;
     }
 
@@ -244,5 +256,7 @@ void exit_cleanup(process *p, int p_size)
         p[i].name = NULL;
 
     }
+
+    log_close();
 
 }

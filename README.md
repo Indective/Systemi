@@ -5,7 +5,7 @@
 ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)
 ![CMake](https://img.shields.io/badge/CMake-064F8C?logo=cmake&logoColor=white)
 
-`systemi` is a small C process supervisor. It starts programs described in a
+`systemi` process supervisor written in C ,it starts programs described in a
 JSON configuration, observes their exit status, and restarts them according to
 their configured policy and cooldown.
 
